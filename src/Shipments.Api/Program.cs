@@ -1,3 +1,4 @@
+using Confluent.Kafka;
 using Microsoft.EntityFrameworkCore;
 using Shipments.Api;
 
@@ -7,6 +8,17 @@ var connectionString = builder.Configuration.GetConnectionString("Shipments")
 
 builder.Services.AddDbContext<ShipmentsDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<IProducer<string, string>>(services =>
+{
+    var config = services.GetRequiredService<IConfiguration>();
+    return new ProducerBuilder<string, string>(new ProducerConfig
+    {
+        BootstrapServers = config["Kafka:BootstrapServers"] ?? "localhost:9092",
+        EnableIdempotence = true,
+        MessageTimeoutMs = 5000
+    }).Build();
+});
+builder.Services.AddHostedService<ShipmentStatusPublisher>();
 
 var app = builder.Build();
 app.MapHealthChecks("/health");

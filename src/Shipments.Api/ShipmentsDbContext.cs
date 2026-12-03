@@ -18,6 +18,7 @@ internal sealed class ShipmentsDbContext(DbContextOptions<ShipmentsDbContext> op
         var statusChange = modelBuilder.Entity<ShipmentStatusChange>();
         statusChange.ToTable("shipment_status_history");
         statusChange.HasKey(change => change.Id);
+        statusChange.HasIndex(change => change.Id).HasFilter("\"PublishedAt\" IS NULL");
         statusChange.Property(change => change.Status).HasConversion<string>();
         statusChange.HasOne<Shipment>().WithMany().HasForeignKey(change => change.TrackingNumber);
     }
