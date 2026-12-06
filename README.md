@@ -2,7 +2,26 @@
 
 Shipments.Api manages shipments and their history in PostgreSQL. Tracking.Api reads shipment events from Kafka and serves the latest status from Redis.
 
-## Local setup
+## Run with Docker Compose
+
+From the repository root, start both APIs and their dependencies.
+
+    docker compose up --build -d
+
+Compose applies the PostgreSQL migrations and creates the Kafka topic before starting the APIs. Shipments.Api listens at http://localhost:5000 and Tracking.Api at http://localhost:5001.
+
+PowerShell demo.
+
+    $shipment = Invoke-RestMethod http://localhost:5000/shipments -Method Post -ContentType 'application/json' -Body '{"origin":"Moscow","destination":"Irkutsk"}'
+    $id = $shipment.trackingNumber
+    Invoke-RestMethod "http://localhost:5000/shipments/$id/status" -Method Patch -ContentType 'application/json' -Body '{"status":"InTransit"}'
+    Invoke-RestMethod "http://localhost:5001/tracking/$id"
+
+Retry the tracking request if Kafka is still processing the event. Use docker compose down to stop the stack and keep its data volumes.
+
+If a port is occupied, set SHIPMENTS_API_PORT, TRACKING_API_PORT, SHIPMENTS_POSTGRES_PORT, SHIPMENTS_KAFKA_PORT or TRACKING_REDIS_PORT before starting Compose.
+
+## Run the APIs from source
 
 Requires .NET 10 SDK and Docker Compose. Run from the repository root in PowerShell.
 
@@ -43,7 +62,7 @@ Shipment history also serves as the transactional outbox. The publisher marks ea
 
     docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:19092 --topic shipment-status-changed --from-beginning --property print.key=true
 
-Containers on the Compose network use kafka:19092. If a host port is occupied, set SHIPMENTS_POSTGRES_PORT or SHIPMENTS_KAFKA_PORT before starting Compose. Match ConnectionStrings__Shipments or Kafka__BootstrapServers to the chosen host port.
+Containers on the Compose network use kafka:19092. When running either API from source, match its settings to any overridden host ports.
 
 ## Tracking API
 

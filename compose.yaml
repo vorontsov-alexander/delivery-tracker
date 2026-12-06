@@ -53,6 +53,66 @@ services:
       timeout: 3s
       retries: 15
 
+  shipments-migrate:
+    build:
+      context: .
+      target: shipments-migrate
+    environment:
+      ConnectionStrings__Shipments: &shipments-connection Host=postgres;Database=shipments;Username=shipments;Password=delivery_dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  kafka-init:
+    image: apache/kafka:4.1.2
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command:
+      - --bootstrap-server
+      - kafka:19092
+      - --create
+      - --if-not-exists
+      - --topic
+      - shipment-status-changed
+      - --partitions
+      - "1"
+      - --replication-factor
+      - "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  shipments-api:
+    build:
+      context: .
+      target: shipments-api
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__Shipments: *shipments-connection
+      Kafka__BootstrapServers: kafka:19092
+    ports:
+      - "127.0.0.1:${SHIPMENTS_API_PORT:-5000}:8080"
+    depends_on:
+      shipments-migrate:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+
+  tracking-api:
+    build:
+      context: .
+      target: tracking-api
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+      Kafka__BootstrapServers: kafka:19092
+      Redis__ConnectionString: redis:6379
+    ports:
+      - "127.0.0.1:${TRACKING_API_PORT:-5001}:8080"
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
 volumes:
   shipments-data:
   kafka-data:

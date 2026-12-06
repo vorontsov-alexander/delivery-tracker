@@ -1,0 +1,9 @@
+*
+!dotnet-tools.json
+!src/
+!src/Shipments.Api/
+!src/Tracking.Api/
+!src/**/*.cs
+!src/**/*.csproj
+**/bin/
+**/obj/
